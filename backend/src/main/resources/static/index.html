@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Tracker · Sign in</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="auth-page">
+  <main class="auth-card">
+    <h1 class="brand">Expense Tracker</h1>
+    <p class="muted">Track spending, or paste a bank SMS and let the app fill it in.</p>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="login" role="tab">Log in</button>
+      <button class="tab" data-tab="signup" role="tab">Sign up</button>
+    </div>
+
+    <form id="login-form" class="stack">
+      <label>Username <input name="username" required autocomplete="username"></label>
+      <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+      <button type="submit" class="btn primary">Log in</button>
+    </form>
+
+    <form id="signup-form" class="stack hidden">
+      <label>Username <input name="username" required minlength="3" maxlength="50" autocomplete="username"></label>
+      <label>Full name <input name="fullName" maxlength="100" autocomplete="name"></label>
+      <label>Email <input name="email" type="email" required autocomplete="email"></label>
+      <label>Password <input name="password" type="password" required minlength="6" autocomplete="new-password"></label>
+      <button type="submit" class="btn primary">Create account</button>
+    </form>
+
+    <p id="message" class="message" role="alert"></p>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>

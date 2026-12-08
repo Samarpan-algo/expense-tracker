@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Tracker · Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Chart.js from a CDN: the only external library, used for the pie chart -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">Expense Tracker</span>
+    <div class="topbar-right">
+      <span id="hello" class="muted"></span>
+      <button id="logout" class="btn ghost">Log out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="toolbar">
+      <label class="inline">Month <input type="month" id="month"></label>
+      <p id="flash" class="message" role="status"></p>
+    </div>
+
+    <div class="grid">
+      <!-- Left column: summary, SMS, form -->
+      <div class="stack-lg">
+        <section class="card">
+          <h2>Total spent</h2>
+          <p id="total" class="total">₹0.00</p>
+          <div class="chart-box">
+            <canvas id="chart" aria-label="Spending by category"></canvas>
+            <p id="chart-empty" class="muted center hidden">No expenses this month yet.</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Paste bank SMS</h2>
+          <form id="sms-form" class="stack">
+            <textarea id="sms" rows="3" maxlength="1000" required
+                      placeholder="Rs.450 spent on your card at Swiggy on 08-12-2026"></textarea>
+            <button type="submit" class="btn primary">Add from SMS</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2 id="form-title">Add expense</h2>
+          <form id="expense-form" class="stack">
+            <div class="row">
+              <label>Amount (₹) <input name="amount" type="number" step="0.01" min="0.01" required></label>
+              <label>Date <input name="expenseDate" type="date" required></label>
+            </div>
+            <label>Merchant <input name="merchant" maxlength="100" required></label>
+            <label>Category <select name="category" class="category-select" required></select></label>
+            <label>Note <input name="note" maxlength="255"></label>
+            <div class="row">
+              <button type="submit" id="save-btn" class="btn primary">Add</button>
+              <button type="button" id="cancel-edit" class="btn ghost hidden">Cancel</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Right column: table -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Expenses</h2>
+          <label class="inline">Category
+            <select id="filter" class="category-select"><option value="">All</option></select>
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Date</th><th>Merchant</th><th>Category</th><th class="num">Amount</th><th></th></tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p id="rows-empty" class="muted center hidden">Nothing here yet.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
