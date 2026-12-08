@@ -79,7 +79,7 @@ services:
     environment:
       KAFKA_HOST: kafka
       KAFKA_PORT: 9092
-      OPENAI_API_KEY: uhL33lPfvF1I32YAJk1bj3sjC29oNjDD
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
     depends_on:
       - kafka
       - mysql
