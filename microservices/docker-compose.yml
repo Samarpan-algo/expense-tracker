@@ -1,0 +1,143 @@
+# Expense tracker, microservices version.
+# Start:  docker compose up --build -d      Open: http://localhost:8080
+# Only the gateway publishes a port. Everything else is reachable only inside
+# this project's Docker network, where services find each other by service name.
+name: expense-tracker-ms
+
+# Settings shared by the four Java services (YAML anchor, reused with <<: *java-service).
+x-java-service: &java-service
+  restart: unless-stopped
+  environment: &java-env
+    # Small heap per service, so the whole project fits in a few GB of RAM.
+    JAVA_OPTS: "-Xms64m -Xmx256m -XX:MaxMetaspaceSize=128m -Xss512k"
+    # Containers run in UTC by default. Use your local time zone, so "today" (used by
+    # @PastOrPresent and the SMS parser) matches the date your browser sends.
+    TZ: ${TZ:-Asia/Kolkata}
+
+services:
+
+  # ---------------- infrastructure ----------------
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    # No "ports:" on purpose: 3306 on your machine stays free for your local MySQL.
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # 127.0.0.1 = TCP, which only works once the first-start setup is finished.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  kafka:
+    image: apache/kafka:4.3.2
+    restart: unless-stopped
+    environment:
+      # KRaft mode: one container is both the broker and the controller (no Zookeeper).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # The address other containers use to reach this broker.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      # Single broker, so every internal topic has just 1 copy.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 15s
+
+  # ---------------- services ----------------
+
+  auth-service:
+    <<: *java-service
+    build: ./auth-service
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:mysql://mysql:3306/auth_db
+      DB_USERNAME: app
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck: &java-health
+      test: ["CMD-SHELL", "curl -fs http://localhost:8081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  expense-service:
+    <<: *java-service
+    build: ./expense-service
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:mysql://mysql:3306/expense_db
+      DB_USERNAME: app
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      <<: *java-health
+      test: ["CMD-SHELL", "curl -fs http://localhost:8082/actuator/health || exit 1"]
+
+  budget-service:
+    <<: *java-service
+    build: ./budget-service
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:mysql://mysql:3306/budget_db
+      DB_USERNAME: app
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      <<: *java-health
+      test: ["CMD-SHELL", "curl -fs http://localhost:8083/actuator/health || exit 1"]
+
+  api-gateway:
+    <<: *java-service
+    build: ./api-gateway
+    environment:
+      <<: *java-env
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "8080:8080"   # the ONLY port published to your machine
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      expense-service:
+        condition: service_healthy
+      budget-service:
+        condition: service_healthy
+    healthcheck:
+      <<: *java-health
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/actuator/health || exit 1"]
+
+volumes:
+  mysql-data:

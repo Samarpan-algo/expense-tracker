@@ -121,3 +121,11 @@ td:nth-child(2) { white-space: normal; }
   color: var(--c); background: color-mix(in srgb, var(--c) 14%, white);
 }
 .tag { font-size: .7rem; font-weight: 700; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 .3rem; }
+
+/* ---------- budgets card ---------- */
+.budget-list { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .8rem; }
+.budget-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .9rem; }
+.budget-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; margin-top: .3rem; }
+.budget-fill { height: 100%; background: var(--ok); }
+.budget-list li.exceeded .budget-head { color: var(--danger); font-weight: 600; }
+.budget-list li.exceeded .budget-fill { background: var(--danger); }

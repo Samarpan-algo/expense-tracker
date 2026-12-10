@@ -28,12 +28,24 @@ $("filter").addEventListener("change", loadExpenses);
 $("expense-form").addEventListener("submit", saveExpense);
 $("cancel-edit").addEventListener("click", resetForm);
 $("sms-form").addEventListener("submit", addFromSms);
+$("budget-form").addEventListener("submit", saveBudget);
 
 loadAll();
 
 // ---------- loading ----------
 function loadAll() {
-  return Promise.all([loadSummary(), loadExpenses()]).catch(showError);
+  return Promise.all([loadSummary(), loadExpenses(), loadBudgets()]).catch(showError);
+}
+
+// budget-service learns about expense changes through Kafka, a moment AFTER the save.
+// So after adding/editing/deleting an expense, reload the budgets card about 1 second later.
+function refreshBudgetsSoon() {
+  setTimeout(() => loadBudgets().catch(showError), 1000);
+}
+
+async function loadBudgets() {
+  const budgets = await Api.get(`/api/budgets?month=${$("month").value}`);
+  renderBudgets(budgets);
 }
 
 async function loadSummary() {
@@ -76,6 +88,35 @@ function drawChart(byCategory) {
   }
 }
 
+// One line per budget: "Food  ₹1,100.00 / ₹1,000.00", a progress bar, red when exceeded.
+function renderBudgets(budgets) {
+  const list = $("budgets");
+  list.replaceChildren();
+  $("budgets-empty").classList.toggle("hidden", budgets.length > 0);
+
+  for (const b of budgets) {
+    const li = document.createElement("li");
+    li.classList.toggle("exceeded", b.exceeded);
+
+    const head = document.createElement("div");
+    head.className = "budget-head";
+    const text = document.createElement("span");
+    text.textContent = `${label(b.category)}  ${money.format(b.spent)} / ${money.format(b.monthlyLimit)}`
+      + (b.exceeded ? "  (over budget)" : "");
+    head.append(text, button("Remove", () => deleteBudget(b.category)));
+
+    const bar = document.createElement("div");
+    bar.className = "budget-bar";
+    const fill = document.createElement("div");
+    fill.className = "budget-fill";
+    fill.style.width = `${Math.min(100, (b.spent / b.monthlyLimit) * 100)}%`;
+    bar.append(fill);
+
+    li.append(head, bar);
+    list.append(li);
+  }
+}
+
 // Rows are built with textContent (never innerHTML), so text from an SMS cannot inject HTML.
 function renderRows(expenses) {
   const tbody = $("rows");
@@ -110,6 +151,29 @@ function renderRows(expenses) {
 }
 
 // ---------- actions ----------
+async function saveBudget(event) {
+  event.preventDefault();
+  const form = $("budget-form");
+  try {
+    await Api.put(`/api/budgets/${form.category.value}`, { monthlyLimit: Number(form.monthlyLimit.value) });
+    flash(`Budget set for ${label(form.category.value)}`);
+    form.monthlyLimit.value = "";
+    await loadBudgets();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function deleteBudget(category) {
+  try {
+    await Api.del(`/api/budgets/${category}`);
+    flash(`Budget removed for ${label(category)}`);
+    await loadBudgets();
+  } catch (err) {
+    showError(err);
+  }
+}
+
 async function saveExpense(event) {
   event.preventDefault();
   const form = new FormData($("expense-form"));
@@ -130,6 +194,7 @@ async function saveExpense(event) {
     }
     resetForm();
     await loadAll();
+    refreshBudgetsSoon();
   } catch (err) {
     showError(err);
   }
@@ -142,6 +207,7 @@ async function deleteExpense(e) {
     flash("Expense deleted");
     if (editingId === e.id) resetForm();
     await loadAll();
+    refreshBudgetsSoon();
   } catch (err) {
     showError(err);
   }
@@ -155,6 +221,7 @@ async function addFromSms(event) {
     $("month").value = e.expenseDate.slice(0, 7); // jump to the month of the new expense
     flash(`Added ${money.format(e.amount)} at ${e.merchant} (${label(e.category)})`);
     await loadAll();
+    refreshBudgetsSoon();
   } catch (err) {
     showError(err);
   }
