@@ -40,12 +40,25 @@ function loadAll() {
 // budget-service learns about expense changes through Kafka, a moment AFTER the save.
 // So after adding/editing/deleting an expense, reload the budgets card about 1 second later.
 function refreshBudgetsSoon() {
-  setTimeout(() => loadBudgets().catch(showError), 1000);
+  setTimeout(loadBudgets, 1000);
 }
 
+// budget-service may be down while the rest works. So a budgets error never throws:
+// it is shown inside the Budgets card only, and never replaces the top message.
 async function loadBudgets() {
-  const budgets = await Api.get(`/api/budgets?month=${$("month").value}`);
-  renderBudgets(budgets);
+  try {
+    const budgets = await Api.get(`/api/budgets?month=${$("month").value}`);
+    renderBudgets(budgets);
+  } catch (err) {
+    showBudgetsError("Budgets unavailable right now");
+  }
+}
+
+function showBudgetsError(text) {
+  $("budgets").replaceChildren();
+  $("budgets-empty").classList.add("hidden");
+  $("budgets-error").textContent = text;
+  $("budgets-error").classList.remove("hidden");
 }
 
 async function loadSummary() {
@@ -92,6 +105,7 @@ function drawChart(byCategory) {
 function renderBudgets(budgets) {
   const list = $("budgets");
   list.replaceChildren();
+  $("budgets-error").classList.add("hidden");
   $("budgets-empty").classList.toggle("hidden", budgets.length > 0);
 
   for (const b of budgets) {
@@ -160,7 +174,7 @@ async function saveBudget(event) {
     form.monthlyLimit.value = "";
     await loadBudgets();
   } catch (err) {
-    showError(err);
+    showBudgetsError(`Could not save the budget: ${err.message}`);
   }
 }
 
@@ -170,7 +184,7 @@ async function deleteBudget(category) {
     flash(`Budget removed for ${label(category)}`);
     await loadBudgets();
   } catch (err) {
-    showError(err);
+    showBudgetsError(`Could not remove the budget: ${err.message}`);
   }
 }
 
