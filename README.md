@@ -2,7 +2,14 @@
 
 A personal expense tracker built with **Spring Boot**. Users sign up, log in with JWT, record their expenses, and see a monthly breakdown by category. Paste a bank SMS such as *"Rs.450 spent on your card at Swiggy on 08-12-2026"* and the app reads the amount, merchant, category and date for you.
 
-One Spring Boot application, one MySQL database, and a plain HTML/CSS/JavaScript frontend served by the same app.
+This repo has two versions of the same app:
+
+- **[`backend/`](backend/)**: one Spring Boot application, one MySQL database, and a plain HTML/CSS/JavaScript frontend served by the same app. The rest of this README describes this version.
+- **[`microservices/`](microservices/)**: the same app split into a gateway, auth, expense and budget services that talk over Kafka, run with Docker Compose. See [microservices/README.md](microservices/README.md).
+
+## Which version and why
+
+The single app is the right fit for an app this size: one deployable, one database, simple to run and test. The microservices version was built to learn distributed systems. It shows one service going down while the rest of the app keeps working: stop the budget service and expenses still load, with only the Budgets card showing an error.
 
 ## Features
 
@@ -111,6 +118,4 @@ _Coming soon: login page, dashboard, SMS import._
 
 ## Earlier version
 
-The first version of this project was a **microservices** system: auth, user, expense and a Python data-science service, talking over **Kafka** behind a **Kong** gateway, with an LLM used to parse SMS. It is preserved at the [`microservices-version`](https://github.com/Samarpan-algo/expense-tracker/tree/microservices-version) tag and in the `legacy/` folder.
-
-**Why I simplified it:** for an app this size, the microservices setup added more infrastructure than features: four deployables, a message broker, a gateway and an external AI API. Rebuilding it as one well-layered Spring Boot app keeps all the user-facing features. Every part can now be run with one command, tested without a database and explained end to end. The SMS parsing moved from an LLM call to a regex parser, which is free, fast, works offline and is fully unit-tested.
+The `legacy/` folder holds the first attempt at this project: auth, user, expense and a Python data-science service behind a **Kong** gateway, with an LLM used to parse SMS. It is kept for reference only and is not maintained; it is also preserved at the [`microservices-version`](https://github.com/Samarpan-algo/expense-tracker/tree/microservices-version) tag. Both current versions replace it, and both parse SMS with a regex parser instead of an LLM call: free, fast, offline and unit-tested.

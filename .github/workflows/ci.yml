@@ -23,3 +23,27 @@ jobs:
       # Unit tests only (Mockito + @WebMvcTest), so no MySQL is needed here.
       - name: Run tests
         run: ./mvnw -B test
+
+  microservices:
+    name: test (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api-gateway, auth-service, expense-service, budget-service]
+    defaults:
+      run:
+        working-directory: microservices/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: microservices/${{ matrix.service }}/pom.xml
+
+      # Unit tests only (Mockito, @WebMvcTest, H2 for @DataJpaTest), so no MySQL or Kafka is started.
+      - name: Run tests
+        run: mvn -B test
