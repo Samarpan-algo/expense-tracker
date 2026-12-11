@@ -18,3 +18,4 @@ out/
 
 # Maven wrapper download
 backend/.mvn/wrapper/maven-wrapper.jar
+SPEC.md
